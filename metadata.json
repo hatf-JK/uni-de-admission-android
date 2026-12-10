@@ -1,0 +1,6 @@
+{
+  "name": "German Uni Advisor",
+  "description": "German public university admissions hybrid RAG advisor for Winter 2027/28 (Pakistan & global scalable), featuring Anabin H+ lookup, Modified Bavarian CGPA calculator, EUR/PKR cost estimator, Islamabad/Karachi visa timelines, 6-ring prompt security guardrails, multi-provider LLM support, and offline verified knowledge pack.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
