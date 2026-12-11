@@ -1,0 +1,106 @@
+# ==============================================================================
+# Winter Semester 2027/2028 Intake Cycle Configuration (WiSe_2027_28)
+# ==============================================================================
+# To roll forward to SoSe_2028 or WiSe_2028_29, duplicate this file with updated
+# dates/fees and run `uni-rag refresh --intake <NEW_CYCLE>`.
+
+intake_cycle: "WiSe_2027_28"
+label: "Winter Semester 2027/28"
+lecture_start_approx: "2027-10-18"
+semester_start_date: "2027-10-01"
+semester_end_date: "2028-03-31"
+last_verified_date: "2026-12-20"
+
+deadlines:
+  statutory_standard_intl_deadline: "2027-07-15"
+  early_masters_window_open: "2027-01-15"
+  early_masters_window_close: "2027-05-31"
+  recommended_uni_assist_submit_date: "2027-05-15"
+  uni_assist_processing_weeks_min: 4
+  uni_assist_processing_weeks_max: 6
+  vpd_validity_months: 12
+  confirmation_policy_note: "As of 20 December 2026, some faculties publish exact portal opening dates in Feb–Apr 2027. Every program tracks CONFIRMED_2027_28, STATUTORY_RECURRING, or PROJECTED_FROM_2026_27."
+
+uni_assist:
+  first_course_fee_eur: 75.0
+  additional_course_fee_eur: 30.0
+  hardship_waiver_available: false
+  resets_each_semester: true
+  note: "Both Full Application and VPD count toward the €75 + €30×(n-1) per-semester rule. Multiple programs at the SAME university count separately."
+
+blocked_account:
+  monthly_amount_eur: 992.0
+  months: 12
+  annual_total_eur: 11904.0
+  recommended_swift_buffer_eur: 175.0
+  typical_setup_fee_eur: 89.0
+  typical_monthly_service_fee_eur: 5.0
+  approved_providers:
+    - name: "Expatrio"
+      url: "https://www.expatrio.com"
+      role: "Post-admission fintech/relocation portal (Blocked Account + TK Health Insurance). NOT an application intermediary."
+      setup_fee_eur: 69.0
+      monthly_fee_eur: 5.0
+    - name: "Fintiba"
+      url: "https://www.fintiba.com"
+      role: "Post-admission fintech/relocation portal (Blocked Account + Health Insurance). NOT an application intermediary."
+      setup_fee_eur: 89.0
+      monthly_fee_eur: 4.9
+
+exams_reference_fees_eur:
+  ielts_academic: 220.0
+  gre_general: 205.0
+  testas_digital: 130.0
+  zab_zeugnisbewertung: 208.0
+
+# Non-EU public university tuition exceptions (all other states = €0 tuition).
+tuition_policies:
+  baden_wuerttemberg_state_code: "BW"
+  baden_wuerttemberg_non_eu_eur_per_sem: 1500.0
+  bavaria_bayhig_opt_in:
+    - university_key: "tum"
+      name: "Technical University of Munich (TUM)"
+      effective_note: "TUM announced upward fee-band hikes effective Winter 2027/28."
+      bachelor_eur_per_sem_band_low: 2300.0
+      bachelor_eur_per_sem_band_high: 3400.0
+      master_eur_per_sem_band_low: 4600.0
+      master_eur_per_sem_band_high: 6800.0
+      source_url: "https://www.tum.de/en/studies/fees/tuition"
+    - university_key: "th-nuernberg"
+      name: "Technische Hochschule Nürnberg Georg Simon Ohm"
+      effective_note: "Introduced WiSe 2026/27 for new non-EU students."
+      bachelor_eur_per_sem_band_low: 1000.0
+      bachelor_eur_per_sem_band_high: 1000.0
+      master_eur_per_sem_band_low: 1000.0
+      master_eur_per_sem_band_high: 1000.0
+      source_url: "https://www.th-nuernberg.de"
+    - university_key: "hm-muenchen"
+      name: "Hochschule München (HM)"
+      effective_note: "Introduced WiSe 2026/27 for new non-EU students."
+      bachelor_eur_per_sem_band_low: 500.0
+      bachelor_eur_per_sem_band_high: 500.0
+      master_eur_per_sem_band_low: 700.0
+      master_eur_per_sem_band_high: 700.0
+      source_url: "https://hm.edu"
+    - university_key: "thi-ingolstadt"
+      name: "Technische Hochschule Ingolstadt (THI)"
+      effective_note: "Introduced SoSe 2026 for new non-EU students."
+      bachelor_eur_per_sem_band_low: 800.0
+      bachelor_eur_per_sem_band_high: 800.0
+      master_eur_per_sem_band_low: 1200.0
+      master_eur_per_sem_band_high: 1200.0
+      source_url: "https://www.thi.de"
+    - university_key: "oth-regensburg"
+      name: "OTH Regensburg"
+      effective_note: "Service fee introduced WiSe 2024/25."
+      bachelor_eur_per_sem_band_low: 500.0
+      bachelor_eur_per_sem_band_high: 500.0
+      master_eur_per_sem_band_low: 500.0
+      master_eur_per_sem_band_high: 500.0
+      source_url: "https://www.oth-regensburg.de"
+  bavaria_explicitly_tuition_free_examples:
+    - "LMU Munich"
+    - "FAU Erlangen-Nürnberg (verify program-specific updates)"
+    - "University of Passau"
+    - "University of Würzburg"
+    - "University of Regensburg"
