@@ -1,0 +1,84 @@
+# ==============================================================================
+# TEMPLATE Country Policy Pack — Copy to <ISO2>.yaml (e.g., IN.yaml, BD.yaml)
+# ==============================================================================
+# Drop a new <ISO2>.yaml into configs/countries/ and run:
+#   uni-rag ingest --source anabin --country <ISO2> --intake WiSe_2027_28
+# No Python application code edits are required.
+
+country_code: "XX"
+country_name: "Example Country"
+currency_code: "USD"
+eur_to_local_fallback_rate: 1.08
+last_verified_date: "2026-12-20"
+
+aps_certificate:
+  # Set true for India (IN), China (CN), Vietnam (VN), Mongolia (MN).
+  required: false
+  issuing_office: null
+  fee_eur: 0.0
+  summary: "Describe whether APS is required for qualifications issued in this country."
+  warning_note: "Optional warning (e.g., India dMAT requirement for select Master's tracks)."
+
+standardized_tests:
+  domestic_gat_required_by_germany: false
+  gat_note: "Explain local exam relevance."
+  gre_note: "Explain GRE requirements for competitive STEM programs."
+  testas_note: "Explain TestAS relevance for undergraduate applicants."
+  ielts_typical_range: "6.0 - 7.0 overall"
+  moi_note: "Explain MOI acceptance realities."
+
+legalization_and_attestation:
+  hague_apostille_valid_in_germany: true
+  hague_objection_reference: null
+  hague_objection_warning: null
+  steps:
+    - order: 1
+      authority: "National Education Authority"
+      portal: "https://example.gov"
+      scope: "Degree & transcript verification"
+      fee_local: 0
+      docs_estimate: 2
+      typical_days: "7-14 working days"
+      optional_for_local_board: false
+
+uni_assist_special_rules:
+  requires_degree_award_min_cgpa_proof: true
+  online_only_common: true
+  explanation: "Attach official grading scale proving minimum graduation grade."
+  source_url: "https://www.uni-assist.de/en/tools/check-university-admission/"
+
+visa_missions:
+  portal_url: "https://digital.diplo.de/studium"
+  official_info_url: "https://www.auswaertiges-amt.de"
+  visa_fee_eur: 75.0
+  remonstration_abolished: true
+  remonstration_abolished_since: "2025-07-01"
+  remonstration_note: "Germany abolished formal remonstration appeals on 1 July 2025."
+  jurisdictions:
+    - id: "MAIN"
+      mission: "German Embassy (Capital)"
+      city: "Capital"
+      regions: ["All Regions"]
+      estimated_portal_wait_months_min: 2
+      estimated_portal_wait_months_max: 4
+      post_appointment_weeks_min: 4
+      post_appointment_weeks_max: 8
+      confidence_note: "Update from official mission notices."
+
+security_advisories: []
+
+education_routes:
+  - qualification_id: "XX_BACHELOR_4YR"
+    label: "4-Year Bachelor's Degree"
+    years: 16
+    direct_bachelor: true
+    direct_master: true
+    german_route: "DIRECT_MASTER"
+    summary: "Standard consecutive Master's eligibility from Anabin H+ institutions."
+    options: ["Verify institution and degree status in Anabin."]
+
+grading_scales:
+  - scale_id: "XX_GPA_4_0_MIN_2_0"
+    label: "4.00 GPA Scale (Min 2.00)"
+    n_max: 4.0
+    n_min: 2.0
