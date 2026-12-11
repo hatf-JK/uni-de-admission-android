@@ -1,0 +1,118 @@
+# ==============================================================================
+# Global Application Configuration — German Public University Admissions RAG
+# ==============================================================================
+# All sensitive secrets (API keys) are NEVER stored in this YAML file.
+# Enter keys manually via the Chatbot Hamburger Menu (☰ -> API Keys & Tuning)
+# or via `uni-rag set-key --provider gemini`.
+
+app:
+  name: "German Uni Advisor RAG"
+  version: "1.0.0"
+  default_country: "PK"
+  default_intake: "WiSe_2027_28"
+  environment: "local-production"
+
+server:
+  # Loopback-only binding eliminates LAN/internet exposure by default.
+  bind_host: "127.0.0.1"
+  bind_port: 8000
+  # Strict payload limits prevent memory/I/O stuffing while allowing saving rich 30-row table notes.
+  max_request_bytes: 65536
+  max_chat_message_chars: 4000
+  max_history_turns: 16
+  # Sliding-window rate limit per client IP (requests per minute).
+  rate_limit_rpm: 120
+  # Per-chunk SSE flush timeout (seconds) to kill stalled slowloris consumers.
+  sse_send_timeout_sec: 15.0
+  # Per-request CSRF + Origin enforcement against drive-by localhost attacks.
+  enforce_csrf: true
+  allowed_origins:
+    - "http://127.0.0.1:8000"
+    - "http://localhost:8000"
+
+storage:
+  database_url: "sqlite+aiosqlite:///data/db/uni_admission.sqlite"
+  lancedb_path: "data/lancedb"
+  vault_dir: "data/vault"
+  checkpoints_dir: "data/checkpoints"
+  raw_cache_dir: "data/cache"
+  sqlite_busy_timeout_ms: 10000
+  write_lock_timeout_sec: 15.0
+  # Enforce POSIX 0600 permissions on SQLite, vault key, and encrypted secrets.
+  enforce_private_file_modes: true
+
+rag:
+  # Local multilingual models sized for VRAM-bounded local GPUs (~2.4 GiB total in fp16).
+  embedding_model: "BAAI/bge-m3"
+  reranker_model: "BAAI/bge-reranker-v2-m3"
+  embedding_dim: 1024
+  # Lightweight deterministic fallback dimension when GPU models are not yet downloaded.
+  fallback_embedding_dim: 384
+  gpu_max_batch_size: 16
+  gpu_initial_fp16: true
+  # Retrieval & fusion defaults (live-tunable via Hamburger Menu -> Tuning Studio).
+  top_k: 24
+  rerank_top_n: 8
+  rrf_k: 60
+  hybrid_alpha: 0.55
+  abstention_floor: 0.20
+  allowed_trust_tiers:
+    - "TIER_1_OFFICIAL"
+    - "TIER_2_PARTNER_FINTECH"
+    - "TIER_3_COMMUNITY_EXPERIENTIAL"
+
+llm:
+  # Google Gemini is configured as the primary default provider.
+  # Users can switch freely to OpenAI, Groq, OpenRouter, Anthropic, or Local Ollama.
+  primary_provider: "gemini"
+  fallback_provider: "ollama"
+  # Verified active production model IDs as of December 2026 (no retired 2.x/3.x/4.x aliases).
+  default_models:
+    gemini: "gemini-helium"
+    openai: "gpt-6-luna"
+    groq: "openai/gpt-oss-120b"
+    openrouter: "google/gemini-helium"
+    anthropic: "claude-sonnet-5-5"
+    ollama: "qwen3:8b"
+  default_tuning:
+    temperature: 0.2
+    top_p: 0.9
+    max_output_tokens: 4096
+    context_token_budget: 16000
+    session_token_cap: 120000
+    daily_token_cap: 500000
+  request_timeout_sec: 45.0
+  stream_timeout_sec: 90.0
+  # Circuit breaker parameters prevent cascading hangs on failing upstream APIs.
+  circuit_breaker_failure_threshold: 4
+  circuit_breaker_recovery_sec: 30.0
+
+crawler:
+  respect_robots_txt: true
+  user_agent: "GermanUniAdvisorRAG/1.0 (+local-academic-research; polite-rate-limited)"
+  min_delay_sec: 1.5
+  max_delay_sec: 4.0
+  max_html_bytes: 5242880      # 5 MiB strict cap
+  max_pdf_bytes: 26214400      # 25 MiB strict cap
+  crawl_queue_maxsize: 64      # Anti-I/O-stuffing bounded producer/consumer queue
+  embed_queue_maxsize: 128
+  max_concurrent_fetches: 4
+  connect_timeout_sec: 10.0
+  read_timeout_sec: 25.0
+
+security:
+  enable_input_guard: true
+  enable_scope_router: true
+  enable_spotlighting: true
+  enable_output_verifier: true
+  enable_url_allowlist: true
+  max_injection_score: 0.62
+  min_scope_score: 0.24
+  strict_offline_mode: false
+
+privacy:
+  # Hard zero-telemetry policy across Android APK, Linux Desktop, and Windows Desktop.
+  telemetry_enabled: false
+  analytics_enabled: false
+  crash_reporting_enabled: false
+  include_host_metadata_in_headers: false

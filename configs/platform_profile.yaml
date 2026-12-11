@@ -1,0 +1,27 @@
+# Declarative Platform Profile — Android APK Target (IDE-Agnostic)
+platform:
+  target_id: "android_apk"
+  display_name: "German Uni Advisor — Android Mobile"
+  artifact_formats: ["apk", "aab"]
+  min_android_api_level: 26          # Android 8.0+ (Hardware Keystore AES-GCM & modern WebView)
+  target_android_api_level: 36
+
+runtime:
+  vector_backend: "portable_sqlite_fts5_pack"
+  knowledge_pack_path: "data/pack/portable_knowledge_pack_wise2027_pk.json"
+  enable_local_ollama_daemon: false  # Desktop-only localhost:11434 hidden on Android UI
+  primary_llm_provider: "gemini"
+  default_gemini_model: "gemini-helium"
+
+security_and_privacy:
+  secret_store: "android_hardware_keystore_aes256_gcm"
+  allow_cloud_backup_of_app_data: false  # android:allowBackup="false" & dataExtractionRules
+  network_cleartext_permitted: false     # Strict HTTPS TLS 1.3 only
+  required_permissions:
+    - "android.permission.INTERNET"
+  forbidden_sdks:
+    - "firebase-analytics"
+    - "firebase-crashlytics"
+    - "google-play-services-ads"
+    - "sentry-android"
+  telemetry_enabled: false
