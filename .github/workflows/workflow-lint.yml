@@ -1,0 +1,52 @@
+name: "Workflow & Config Lint"
+
+on:
+  push:
+    paths:
+      - ".github/**"
+      - "configs/**"
+  pull_request:
+    paths:
+      - ".github/**"
+      - "configs/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workflow-lint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-workflows-and-configs:
+    name: "actionlint + YAML/TOML Syntax"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate TOML & YAML syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet pyyaml
+          python3 - <<'PY'
+          import pathlib, tomllib, yaml
+
+          for tf in sorted(pathlib.Path(".").rglob("*.toml")):
+              if ".gradle" in tf.parts or "build" in tf.parts:
+                  continue
+              tomllib.loads(tf.read_text(encoding="utf-8"))
+              print(f"TOML OK: {tf}")
+
+          for yf in sorted(list(pathlib.Path(".github").rglob("*.yml")) + list(pathlib.Path(".github").rglob("*.yaml")) + list(pathlib.Path("configs").rglob("*.yaml"))):
+              yaml.safe_load(yf.read_text(encoding="utf-8"))
+              print(f"YAML OK: {yf}")
+          PY
+
+      - name: Run actionlint on GitHub Actions workflows
+        uses: rhysd/actionlint@v1.7.7
+        with:
+          config-file: ".github/actionlint.yaml"

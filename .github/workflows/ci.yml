@@ -1,0 +1,178 @@
+name: "CI — Validate, Lint & Debug Build"
+
+on:
+  push:
+    branches:
+      - "main"
+      - "develop"
+      - "feature/**"
+      - "feat/**"
+      - "fix/**"
+      - "release/**"
+      - "hotfix/**"
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+  pull_request:
+    branches:
+      - "main"
+      - "develop"
+      - "release/**"
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      upload-debug-apk:
+        description: "Upload debug APK artifact from CI"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  policy-and-config-check:
+    name: "Privacy, Security & Config Gate"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate TOML, YAML, JSON & knowledge pack parity
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, pathlib, sys, tomllib
+
+          # 1. Parse .github/release-config.toml
+          cfg_path = pathlib.Path(".github/release-config.toml")
+          cfg = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
+          print(f"Loaded release-config.toml for {cfg['project']['name']} ({cfg['project']['application_id']})")
+
+          # 2. Validate JSON files
+          for jf in [
+              "metadata.json",
+              "data/eval/golden_qa_pk_wise2027.json",
+              cfg["privacy_and_security"]["knowledge_pack_canonical"],
+              cfg["privacy_and_security"]["knowledge_pack_asset"],
+          ]:
+              p = pathlib.Path(jf)
+              if not p.exists():
+                  sys.exit(f"Missing required JSON file: {jf}")
+              json.loads(p.read_text(encoding="utf-8"))
+              print(f"Valid JSON: {jf}")
+
+          # 3. Verify bundled asset pack matches canonical data/pack copy byte-for-byte
+          canon = pathlib.Path(cfg["privacy_and_security"]["knowledge_pack_canonical"]).read_bytes()
+          asset = pathlib.Path(cfg["privacy_and_security"]["knowledge_pack_asset"]).read_bytes()
+          h1 = hashlib.sha256(canon).hexdigest()
+          h2 = hashlib.sha256(asset).hexdigest()
+          if h1 != h2:
+              sys.exit(f"Knowledge pack drift detected! data/pack={h1} != assets={h2}")
+          print(f"Knowledge pack parity verified (SHA-256: {h1})")
+
+          # 4. Validate YAML configs if PyYAML is available
+          try:
+              import yaml
+              for yf in sorted(pathlib.Path("configs").rglob("*.yaml")):
+                  yaml.safe_load(yf.read_text(encoding="utf-8"))
+                  print(f"Valid YAML: {yf}")
+          except ImportError:
+              print("PyYAML not preinstalled; skipping YAML parse in this step.")
+          PY
+
+      - name: Enforce zero-telemetry & minimal Android manifest policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          MANIFEST="app/src/main/AndroidManifest.xml"
+          GRADLE_APP="app/build.gradle.kts"
+          LIBS_TOML="gradle/libs.versions.toml"
+
+          grep -q 'android:allowBackup="false"' "${MANIFEST}" || { echo "::error::allowBackup must be false"; exit 1; }
+          grep -q 'android:fullBackupContent="false"' "${MANIFEST}" || { echo "::error::fullBackupContent must be false"; exit 1; }
+          grep -q 'android:usesCleartextTraffic="false"' "${MANIFEST}" || { echo "::error::usesCleartextTraffic must be false"; exit 1; }
+
+          PERMS="$(grep -oE 'android\.permission\.[A-Z_]+' "${MANIFEST}" | sort -u)"
+          if [ "${PERMS}" != "android.permission.INTERNET" ]; then
+            echo "::error::Unexpected manifest permissions found: ${PERMS}"
+            exit 1
+          fi
+
+          # Ensure zero forbidden telemetry / analytics / ad SDKs
+          python3 - <<'PY'
+          import pathlib, sys, tomllib
+          cfg = tomllib.loads(pathlib.Path(".github/release-config.toml").read_text(encoding="utf-8"))
+          forbidden = cfg["privacy_and_security"]["forbidden_sdk_tokens"]
+          haystack = (
+              pathlib.Path("app/build.gradle.kts").read_text(encoding="utf-8")
+              + "\n"
+              + pathlib.Path("gradle/libs.versions.toml").read_text(encoding="utf-8")
+          ).lower()
+          hits = [tok for tok in forbidden if tok.lower() in haystack]
+          if hits:
+              sys.exit(f"Forbidden telemetry/ad SDK tokens detected: {hits}")
+          print("Zero-telemetry check passed.")
+          PY
+
+          # Ensure no keystore / private key files are tracked in git
+          LEAKS="$(git ls-files | grep -E '\.(jks|keystore|p12|pfx|pem|base64)$' || true)"
+          if [ -n "${LEAKS}" ]; then
+            echo "::error::Sensitive signing files must NEVER be committed: ${LEAKS}"
+            exit 1
+          fi
+
+          # Ensure gradlew is executable in git index
+          MODE="$(git ls-files --stage gradlew | awk '{print $1}')"
+          if [ -n "${MODE}" ] && [ "${MODE}" != "100755" ]; then
+            echo "::warning::gradlew mode in git is ${MODE}; expected 100755 (run: git update-index --chmod=+x gradlew)."
+          fi
+
+          echo "Privacy, manifest, and secret-hygiene checks passed."
+
+  build-and-lint:
+    name: "Android Lint & Debug Build"
+    runs-on: ubuntu-latest
+    needs: policy-and-config-check
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Android & Gradle toolchain
+        uses: ./.github/actions/setup-android-gradle
+        with:
+          java-version: "21"
+          compile-sdk: "36"
+          build-tools: "36.0.0"
+
+      - name: Run Android Lint (debug)
+        run: ./gradlew :app:lintDebug --no-daemon --stacktrace
+
+      - name: Assemble debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Upload Lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint-reports
+          if-no-files-found: ignore
+          retention-days: 14
+          path: |
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.xml
+            app/build/reports/lint-results-debug.sarif
+
+      - name: Upload debug APK artifact
+        if: inputs.upload-debug-apk || github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: german-uni-advisor-debug-apk
+          retention-days: 14
+          path: app/build/outputs/apk/debug/app-debug.apk
