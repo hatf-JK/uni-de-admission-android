@@ -1,0 +1,70 @@
+# ==============================================================================
+# Release Drafter — Automated Changelog & SemVer Resolution
+# ==============================================================================
+name-template: "German Uni Advisor v$RESOLVED_VERSION"
+tag-template: "v$RESOLVED_VERSION"
+
+categories:
+  - title: "Features"
+    labels:
+      - "feature"
+      - "enhancement"
+  - title: "UI & Compose"
+    labels:
+      - "ui"
+  - title: "Hybrid RAG & Knowledge Pack"
+    labels:
+      - "rag-and-data"
+      - "engines"
+  - title: "LLM Gateway & Orchestrator"
+    labels:
+      - "llm-gateway"
+  - title: "Security & Privacy Hardening"
+    labels:
+      - "security"
+  - title: "Bug Fixes"
+    labels:
+      - "fix"
+      - "bug"
+  - title: "CI, Build & Dependencies"
+    labels:
+      - "ci"
+      - "dependencies"
+      - "gradle"
+  - title: "Documentation & Config"
+    labels:
+      - "docs"
+      - "config"
+
+change-template: "- $TITLE @$AUTHOR (#$NUMBER)"
+change-title-escapes: '\<*_&'
+
+version-resolver:
+  major:
+    labels:
+      - "major"
+      - "breaking"
+  minor:
+    labels:
+      - "minor"
+      - "feature"
+      - "enhancement"
+  patch:
+    labels:
+      - "patch"
+      - "fix"
+      - "bug"
+  default: patch
+
+template: |
+  ## What's Changed
+
+  $CHANGES
+
+  ### Verification
+  Verify downloaded binaries against the attached `SHA256SUMS.txt`:
+  ```bash
+  sha256sum -c SHA256SUMS.txt
+  ```
+
+  **Full Changelog**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$TAG

@@ -1,0 +1,100 @@
+name: "Align, Sign & Verify Android APK"
+description: >-
+  Aligns an APK with zipalign, optionally signs it with either a provided
+  keystore or an ephemeral throwaway QA keystore, verifies signatures via
+  apksigner, and writes SHA-256 checksums.
+
+inputs:
+  apk-path:
+    description: "Path to the input APK file"
+    required: true
+  output-path:
+    description: "Path for the processed output APK file"
+    required: true
+  mode:
+    description: "Processing mode: verify-only | ephemeral-sign"
+    required: false
+    default: "verify-only"
+  checksum-dir:
+    description: "Directory where SHA256SUMS.txt will be written/appended"
+    required: false
+    default: "release-output"
+
+outputs:
+  verified-apk:
+    description: "Path to the verified output APK"
+    value: ${{ steps.process.outputs.verified-apk }}
+  sha256:
+    description: "SHA-256 digest of the output APK"
+    value: ${{ steps.process.outputs.sha256 }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Process & verify APK
+      id: process
+      shell: bash
+      run: |
+        set -euo pipefail
+
+        if [ ! -f "${{ inputs.apk-path }}" ]; then
+          echo "::error::APK not found at ${{ inputs.apk-path }}"
+          exit 1
+        fi
+
+        if [ -z "${ANDROID_HOME:-}" ] || [ ! -d "${ANDROID_HOME}/build-tools" ]; then
+          echo "::error::ANDROID_HOME/build-tools is not available."
+          exit 1
+        fi
+
+        BUILD_TOOLS_DIR="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+        APKSIGNER="${BUILD_TOOLS_DIR}/apksigner"
+        ZIPALIGN="${BUILD_TOOLS_DIR}/zipalign"
+
+        mkdir -p "$(dirname "${{ inputs.output-path }}")"
+        mkdir -p "${{ inputs.checksum-dir }}"
+
+        if [ "${{ inputs.mode }}" = "ephemeral-sign" ]; then
+          TMP_KS="${RUNNER_TEMP}/ephemeral-qa-signing.p12"
+          TMP_ALIGNED="${RUNNER_TEMP}/aligned-ephemeral.apk"
+          EPHEMERAL_PASS="ephemeral-$(date +%s)-$$"
+
+          trap 'rm -f "${TMP_KS}" "${TMP_ALIGNED}"' EXIT
+
+          keytool -genkeypair -v \
+            -storetype PKCS12 \
+            -keystore "${TMP_KS}" \
+            -storepass "${EPHEMERAL_PASS}" \
+            -keypass "${EPHEMERAL_PASS}" \
+            -alias "ephemeral-qa" \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 30 \
+            -dname "CN=German Uni Advisor CI QA, OU=Mobile CI, O=EphemeralBuild, C=DE" >/dev/null 2>&1
+
+          "${ZIPALIGN}" -f -p 4 "${{ inputs.apk-path }}" "${TMP_ALIGNED}"
+          "${APKSIGNER}" sign \
+            --ks "${TMP_KS}" \
+            --ks-key-alias "ephemeral-qa" \
+            --ks-pass "pass:${EPHEMERAL_PASS}" \
+            --key-pass "pass:${EPHEMERAL_PASS}" \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "${{ inputs.output-path }}" \
+            "${TMP_ALIGNED}"
+
+          "${APKSIGNER}" verify --print-certs "${{ inputs.output-path }}"
+          rm -f "${TMP_KS}" "${TMP_ALIGNED}"
+          trap - EXIT
+        else
+          cp "${{ inputs.apk-path }}" "${{ inputs.output-path }}"
+          "${APKSIGNER}" verify --print-certs "${{ inputs.output-path }}"
+        fi
+
+        SHA256="$(sha256sum "${{ inputs.output-path }}" | awk '{print $1}')"
+        echo "${SHA256}  $(basename "${{ inputs.output-path }}")" >> "${{ inputs.checksum-dir }}/SHA256SUMS.txt"
+
+        echo "verified-apk=${{ inputs.output-path }}" >> "$GITHUB_OUTPUT"
+        echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+        echo "Verified $(basename "${{ inputs.output-path }}") (SHA-256: ${SHA256})"

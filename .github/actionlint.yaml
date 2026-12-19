@@ -1,0 +1,7 @@
+# actionlint configuration — allow GitHub-hosted runner labels and strict checks
+self-hosted-runner:
+  labels: []
+config-variables: []
+paths:
+  .github/workflows/**/*.yml:
+    ignore: []
