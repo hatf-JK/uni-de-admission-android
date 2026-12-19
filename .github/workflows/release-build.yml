@@ -1,0 +1,274 @@
+name: "Release Build (All Practical Paths)"
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_mode:
+        description: "Release build strategy"
+        type: choice
+        default: "all"
+        options:
+          - "all"
+          - "signed-apk"
+          - "signed-aab"
+          - "unsigned-apk"
+          - "ephemeral-signed-apk"
+      enable_r8:
+        description: "Enable R8 minification & resource shrinking"
+        type: boolean
+        default: false
+      version_name:
+        description: "Override versionName (blank = app/build.gradle.kts default)"
+        type: string
+        default: ""
+      version_code:
+        description: "Override versionCode (blank = auto from run_number)"
+        type: string
+        default: ""
+  workflow_call:
+    inputs:
+      build_mode:
+        description: "Release build strategy"
+        type: string
+        default: "all"
+      enable_r8:
+        description: "Enable R8 minification & resource shrinking"
+        type: boolean
+        default: false
+      version_name:
+        description: "Override versionName"
+        type: string
+        default: "1.0.0"
+      version_code:
+        description: "Override versionCode"
+        type: string
+        default: "1"
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
+    outputs:
+      has_signing_secrets:
+        description: "Whether production signing secrets were configured"
+        value: ${{ jobs.preflight.outputs.has_signing_secrets }}
+      resolved_version_name:
+        description: "Resolved SemVer versionName"
+        value: ${{ jobs.preflight.outputs.version_name }}
+      resolved_version_code:
+        description: "Resolved integer versionCode"
+        value: ${{ jobs.preflight.outputs.version_code }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-build-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: "Resolve Version & Signing Capability"
+    runs-on: ubuntu-latest
+    outputs:
+      has_signing_secrets: ${{ steps.check.outputs.has_signing_secrets }}
+      version_name: ${{ steps.check.outputs.version_name }}
+      version_code: ${{ steps.check.outputs.version_code }}
+    steps:
+      - name: Determine release parameters
+        id: check
+        shell: bash
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          INPUT_VNAME: ${{ inputs.version_name }}
+          INPUT_VCODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          if [ -n "${KS_B64}" ] && [ -n "${KS_PASS}" ] && [ -n "${KEY_ALIAS}" ] && [ -n "${KEY_PASS}" ]; then
+            HAS_SECRETS="true"
+          else
+            HAS_SECRETS="false"
+          fi
+
+          VNAME="${INPUT_VNAME:-1.0.0}"
+          VCODE="${INPUT_VCODE:-${GITHUB_RUN_NUMBER}}"
+
+          if ! [[ "${VCODE}" =~ ^[0-9]+$ ]] || [ "${VCODE}" -lt 1 ]; then
+            echo "::error::version_code must be a positive integer (got: ${VCODE})"
+            exit 1
+          fi
+
+          echo "has_signing_secrets=${HAS_SECRETS}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VNAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VCODE}" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### Release Preflight Summary"
+            echo "| Setting | Value |"
+            echo "| :--- | :--- |"
+            echo "| Build mode | \`${{ inputs.build_mode }}\` |"
+            echo "| Version Name | \`${VNAME}\` |"
+            echo "| Version Code | \`${VCODE}\` |"
+            echo "| R8 Minification | \`${{ inputs.enable_r8 }}\` |"
+            echo "| Signing Secrets Configured | \`${HAS_SECRETS}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build-signed:
+    name: "Signed Release APK & Play AAB"
+    runs-on: ubuntu-latest
+    needs: preflight
+    if: >-
+      needs.preflight.outputs.has_signing_secrets == 'true' &&
+      (inputs.build_mode == 'all' || inputs.build_mode == 'signed-apk' || inputs.build_mode == 'signed-aab')
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Android, Gradle & decode release keystore
+        id: toolchain
+        uses: ./.github/actions/setup-android-gradle
+        with:
+          java-version: "21"
+          compile-sdk: "36"
+          build-tools: "36.0.0"
+          decode-keystore: "true"
+          keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+
+      - name: Build signed release APK
+        if: inputs.build_mode == 'all' || inputs.build_mode == 'signed-apk'
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ steps.toolchain.outputs.keystore-path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace \
+            -PversionName="${{ needs.preflight.outputs.version_name }}" \
+            -PversionCode="${{ needs.preflight.outputs.version_code }}" \
+            -PminifyRelease="${{ inputs.enable_r8 }}"
+
+      - name: Verify signed release APK & generate checksum
+        if: inputs.build_mode == 'all' || inputs.build_mode == 'signed-apk'
+        uses: ./.github/actions/sign-verify-apk
+        with:
+          apk-path: "app/build/outputs/apk/release/app-release.apk"
+          output-path: "release-output/german-uni-advisor-${{ needs.preflight.outputs.version_name }}-signed.apk"
+          mode: "verify-only"
+          checksum-dir: "release-output"
+
+      - name: Build signed Google Play App Bundle (AAB)
+        if: inputs.build_mode == 'all' || inputs.build_mode == 'signed-aab'
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ steps.toolchain.outputs.keystore-path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          ./gradlew :app:bundleRelease --no-daemon --stacktrace \
+            -PversionName="${{ needs.preflight.outputs.version_name }}" \
+            -PversionCode="${{ needs.preflight.outputs.version_code }}" \
+            -PminifyRelease="${{ inputs.enable_r8 }}"
+          mkdir -p release-output
+          OUT_AAB="release-output/german-uni-advisor-${{ needs.preflight.outputs.version_name }}.aab"
+          cp "app/build/outputs/bundle/release/app-release.aab" "${OUT_AAB}"
+          sha256sum "${OUT_AAB}" | awk -v f="$(basename "${OUT_AAB}")" '{print $1 "  " f}' >> release-output/SHA256SUMS.txt
+
+      - name: Remove temporary keystore from runner
+        if: always()
+        shell: bash
+        run: |
+          rm -f "${RUNNER_TEMP}/release-signing.keystore"
+
+      - name: Upload signed release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: german-uni-advisor-signed-release-${{ needs.preflight.outputs.version_name }}
+          retention-days: 90
+          path: |
+            release-output/*.apk
+            release-output/*.aab
+            release-output/SHA256SUMS.txt
+
+  build-unsigned-and-ephemeral:
+    name: "Unsigned & Ephemeral QA Release APK"
+    runs-on: ubuntu-latest
+    needs: preflight
+    if: >-
+      inputs.build_mode == 'all' ||
+      inputs.build_mode == 'unsigned-apk' ||
+      inputs.build_mode == 'ephemeral-signed-apk'
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Android & Gradle toolchain
+        uses: ./.github/actions/setup-android-gradle
+        with:
+          java-version: "21"
+          compile-sdk: "36"
+          build-tools: "36.0.0"
+
+      - name: Assemble unsigned release APK (zero secrets required)
+        run: |
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace \
+            -PversionName="${{ needs.preflight.outputs.version_name }}" \
+            -PversionCode="${{ needs.preflight.outputs.version_code }}" \
+            -PminifyRelease="${{ inputs.enable_r8 }}"
+
+      - name: Stage unsigned release APK & checksum
+        if: inputs.build_mode == 'all' || inputs.build_mode == 'unsigned-apk'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-output
+          OUT_APK="release-output/german-uni-advisor-${{ needs.preflight.outputs.version_name }}-unsigned.apk"
+          cp "app/build/outputs/apk/release/app-release-unsigned.apk" "${OUT_APK}"
+          sha256sum "${OUT_APK}" | awk -v f="$(basename "${OUT_APK}")" '{print $1 "  " f}' >> release-output/SHA256SUMS.txt
+
+      - name: Create ephemeral QA-signed release APK (for sideloading tests)
+        if: inputs.build_mode == 'all' || inputs.build_mode == 'ephemeral-signed-apk'
+        uses: ./.github/actions/sign-verify-apk
+        with:
+          apk-path: "app/build/outputs/apk/release/app-release-unsigned.apk"
+          output-path: "release-output/german-uni-advisor-${{ needs.preflight.outputs.version_name }}-ephemeral-qa.apk"
+          mode: "ephemeral-sign"
+          checksum-dir: "release-output"
+
+      - name: Note missing production signing secrets
+        if: needs.preflight.outputs.has_signing_secrets != 'true'
+        shell: bash
+        run: |
+          echo "::notice::Production signing secrets are not set. Built unsigned & ephemeral QA APKs. See docs/GITHUB_ACTIONS_RELEASE.md to enable signed APK/AAB releases."
+
+      - name: Upload unsigned / ephemeral release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: german-uni-advisor-unsigned-qa-release-${{ needs.preflight.outputs.version_name }}
+          retention-days: 30
+          path: |
+            release-output/*.apk
+            release-output/SHA256SUMS.txt
+
+  fail-if-signed-requested-without-secrets:
+    name: "Guard — Signed Mode Requires Secrets"
+    runs-on: ubuntu-latest
+    needs: preflight
+    if: >-
+      needs.preflight.outputs.has_signing_secrets != 'true' &&
+      (inputs.build_mode == 'signed-apk' || inputs.build_mode == 'signed-aab')
+    steps:
+      - name: Explain missing secrets
+        shell: bash
+        run: |
+          echo "::error::build_mode='${{ inputs.build_mode }}' requires ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD in Repository Secrets."
+          exit 1
