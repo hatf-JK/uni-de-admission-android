@@ -1,0 +1,102 @@
+name: "Setup Android & Gradle Toolchain"
+description: >-
+  Configures Temurin JDK 21, Android SDK (API 36), Gradle caching, gradlew
+  permissions, and optional base64-encoded release keystore decoding into
+  $RUNNER_TEMP without exposing secrets in logs.
+
+inputs:
+  java-version:
+    description: "Temurin JDK version to install"
+    required: false
+    default: "21"
+  compile-sdk:
+    description: "Android SDK platform API level to install"
+    required: false
+    default: "36"
+  build-tools:
+    description: "Android SDK build-tools version to install"
+    required: false
+    default: "36.0.0"
+  install-android-sdk:
+    description: "Whether to install Android SDK components"
+    required: false
+    default: "true"
+  gradle-cache-read-only:
+    description: "Whether Gradle cache writes should be disabled"
+    required: false
+    default: "false"
+  decode-keystore:
+    description: "Decode ANDROID_KEYSTORE_BASE64 env var into $RUNNER_TEMP"
+    required: false
+    default: "false"
+  keystore-base64:
+    description: "Base64-encoded PKCS12/JKS release keystore"
+    required: false
+    default: ""
+
+outputs:
+  keystore-path:
+    description: "Decoded temporary keystore path (empty if not decoded)"
+    value: ${{ steps.decode.outputs.keystore-path }}
+  has-keystore:
+    description: "Whether a release keystore file was successfully decoded"
+    value: ${{ steps.decode.outputs.has-keystore }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Temurin JDK ${{ inputs.java-version }}
+      uses: actions/setup-java@v4
+      with:
+        distribution: "temurin"
+        java-version: ${{ inputs.java-version }}
+
+    - name: Set up Android SDK
+      if: inputs.install-android-sdk == 'true'
+      uses: android-actions/setup-android@v3
+
+    - name: Install Android platform & build-tools
+      if: inputs.install-android-sdk == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        yes | sdkmanager --licenses >/dev/null || true
+        sdkmanager \
+          "platform-tools" \
+          "platforms;android-${{ inputs.compile-sdk }}" \
+          "build-tools;${{ inputs.build-tools }}"
+
+    - name: Configure Gradle caching & wrapper
+      uses: gradle/actions/setup-gradle@v4
+      with:
+        cache-read-only: ${{ inputs.gradle-cache-read-only }}
+        validate-wrappers: false
+
+    - name: Ensure gradlew is executable
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [ ! -f ./gradlew ]; then
+          echo "::error::gradlew not found at repository root."
+          exit 1
+        fi
+        chmod +x ./gradlew
+
+    - name: Decode release keystore into $RUNNER_TEMP
+      id: decode
+      shell: bash
+      env:
+        KEYSTORE_B64: ${{ inputs.keystore-base64 }}
+      run: |
+        set -euo pipefail
+        if [ "${{ inputs.decode-keystore }}" = "true" ] && [ -n "${KEYSTORE_B64}" ]; then
+          TARGET_PATH="${RUNNER_TEMP}/release-signing.keystore"
+          printf '%s' "${KEYSTORE_B64}" | tr -d '[:space:]' | base64 -d > "${TARGET_PATH}"
+          chmod 600 "${TARGET_PATH}"
+          echo "keystore-path=${TARGET_PATH}" >> "$GITHUB_OUTPUT"
+          echo "has-keystore=true" >> "$GITHUB_OUTPUT"
+          echo "Decoded release keystore to temporary secure storage."
+        else
+          echo "keystore-path=" >> "$GITHUB_OUTPUT"
+          echo "has-keystore=false" >> "$GITHUB_OUTPUT"
+        fi
