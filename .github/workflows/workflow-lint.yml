@@ -47,6 +47,6 @@ jobs:
           PY
 
       - name: Run actionlint on GitHub Actions workflows
-        uses: rhysd/actionlint@v1.7.7
+        uses: rhysd/actionlint@v1.7.12
         with:
           config-file: ".github/actionlint.yaml"
