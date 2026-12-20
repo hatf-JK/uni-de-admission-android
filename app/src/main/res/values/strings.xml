@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">German Uni Advisor</string>
+    <string name="app_subtitle">WiSe 2027/28 • PK Pack</string>
+    <string name="cd_open_menu">Open navigation menu</string>
+    <string name="cd_close_menu">Close navigation menu</string>
+    <string name="cd_new_chat">Start new conversation</string>
+    <string name="cd_toggle_theme">Toggle dark and light theme</string>
+    <string name="cd_send_message">Send message</string>
+    <string name="cd_stop_streaming">Stop response generation</string>
+    <string name="cd_delete_chat">Delete conversation</string>
+    <string name="cd_toggle_key_visibility">Toggle API key visibility</string>
+    <string name="cd_open_external_url">Open official portal link</string>
+</resources>

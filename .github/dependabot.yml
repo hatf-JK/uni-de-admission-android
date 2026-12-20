@@ -1,0 +1,51 @@
+# ==============================================================================
+# Dependabot Configuration — Grouped Gradle & GitHub Actions Maintenance
+# ==============================================================================
+version: 2
+
+updates:
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "build(deps)"
+    labels:
+      - "dependencies"
+      - "gradle"
+    groups:
+      androidx-compose:
+        patterns:
+          - "androidx.compose.*"
+          - "androidx.activity:*"
+          - "androidx.lifecycle:*"
+          - "androidx.core:*"
+      kotlin-and-serialization:
+        patterns:
+          - "org.jetbrains.kotlin*"
+          - "org.jetbrains.kotlinx:*"
+      networking:
+        patterns:
+          - "com.squareup.okhttp3:*"
+    ignore:
+      # Prevent unreviewed major AGP jumps without manual JDK/Gradle verification
+      - dependency-name: "com.android.tools.build:gradle"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci(actions)"
+    labels:
+      - "dependencies"
+      - "ci"

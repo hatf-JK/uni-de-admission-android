@@ -1,0 +1,35 @@
+# Gradle & Android build artifacts
+.gradle/
+.kotlin/
+.build-outputs/
+build/
+app/build/
+captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local config & secrets (never commit!)
+local.properties
+.env
+.env.*
+*.jks
+*.keystore
+*.keystore.base64
+*.p12
+*.pfx
+*.pem
+*.idsig
+google-services.json
+
+# Release staging / checksum outputs
+release-output/
+dist/
+*.sha256

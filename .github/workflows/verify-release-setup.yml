@@ -1,0 +1,66 @@
+name: "Verify Release Signing Setup"
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-signing:
+    name: "Validate Keystore Secrets (No Secret Leak)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Set up Temurin JDK 21 (for keytool)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Check secrets & inspect certificate fingerprint
+        shell: bash
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          MISSING=0
+          for NAME in KS_B64 KS_PASS KEY_ALIAS KEY_PASS; do
+            if [ -z "${!NAME}" ]; then
+              echo "::warning::Secret corresponding to ${NAME} is empty or not configured."
+              MISSING=1
+            fi
+          done
+
+          if [ "${MISSING}" -eq 1 ]; then
+            echo "One or more release secrets are missing. Configure all 4 secrets under Settings -> Secrets and variables -> Actions:"
+            echo "- ANDROID_KEYSTORE_BASE64"
+            echo "- ANDROID_KEYSTORE_PASSWORD"
+            echo "- ANDROID_KEY_ALIAS"
+            echo "- ANDROID_KEY_PASSWORD"
+            exit 1
+          fi
+
+          TMP_KS="${RUNNER_TEMP}/verify-signing.keystore"
+          trap 'rm -f "${TMP_KS}"' EXIT
+
+          printf '%s' "${KS_B64}" | tr -d '[:space:]' | base64 -d > "${TMP_KS}"
+          chmod 600 "${TMP_KS}"
+
+          # Print public certificate fingerprints only (never private keys or passwords)
+          FINGERPRINT="$(keytool -list -v -keystore "${TMP_KS}" -storepass "${KS_PASS}" -alias "${KEY_ALIAS}" | grep -E 'Owner:|Valid from:|SHA256:' || true)"
+          if [ -z "${FINGERPRINT}" ]; then
+            echo "::error::Failed to read alias from keystore. Verify password and alias."
+            exit 1
+          fi
+
+          {
+            echo "### Signing Keystore Check Passed"
+            echo '```text'
+            echo "${FINGERPRINT}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Keystore decoded and verified successfully."

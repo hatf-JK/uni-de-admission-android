@@ -1,0 +1,179 @@
+# ==============================================================================
+# Pakistan Country Policy Pack (PK) — Current through 20 December 2026
+# ==============================================================================
+# Declarative country-specific rules consumed by engines, guardrails, RAG
+# context builders, and the GUI. To add another country (e.g. IN, BD, NG), copy
+# TEMPLATE.yaml and adjust only the YAML — zero core code edits required.
+
+country_code: "PK"
+country_name: "Pakistan"
+currency_code: "PKR"
+eur_to_local_fallback_rate: 305.0
+last_verified_date: "2026-12-20"
+
+aps_certificate:
+  required: false
+  issuing_office: null
+  fee_eur: 0.0
+  summary: "Pakistan does NOT require an APS certificate for German university admission or student visas."
+  warning_note: "Warning: Many low-quality consultant blogs falsely copy-paste Indian APS rules onto Pakistan pages. There is NO APS Islamabad requirement as of December 2026."
+
+standardized_tests:
+  domestic_gat_required_by_germany: false
+  gat_note: "Pakistan's domestic HEC GAT (General/Subject) is NOT required by German public universities."
+  gre_note: "Not universally mandatory, but strictly required or heavily scored in competitive STEM Master's programs (e.g., RWTH Aachen Engineering/CS, TUM Informatics/Management)."
+  testas_note: "TestAS (digital) is relevant mainly for 12-year HSSC/Studienkolleg or select Bachelor's tracks; it is NOT required for Master's applicants."
+  ielts_typical_range: "6.0 - 7.0 overall (typically 6.5 with no band below 6.0)"
+  moi_note: "Medium of Instruction (MOI) waivers are program-specific; top TU9 universities (TUM, RWTH, TU Darmstadt) generally require official IELTS/TOEFL."
+
+legalization_and_attestation:
+  hague_apostille_valid_in_germany: false
+  hague_objection_reference: "Hague Apostille Convention Article 12 Objection by Germany"
+  hague_objection_warning: "CRITICAL: Although MOFA Pakistan issues Apostille stamps, Germany formally lodged an Article 12 objection to Pakistan's accession. Pakistani MOFA Apostilles are NOT legally valid in Germany. Follow HEC/IBCC attestation and traditional embassy/consular legalization or Uni-Assist certified-copy rules."
+  steps:
+    - order: 1
+      authority: "BISE / Cambridge Equivalence"
+      portal: "https://ibcc.edu.pk/equivalence/"
+      scope: "Board verification for Matric/HSSC, or IBCC Equivalence for O/A-Levels"
+      fee_local: 6000
+      typical_days: "7-14 working days"
+      optional_for_local_board: true
+    - order: 2
+      authority: "IBCC"
+      portal: "https://attest.ibcc.edu.pk"
+      scope: "Attestation of Matric (SSC) & Intermediate (HSSC) certificates/DMCs"
+      fee_local: 1200
+      docs_estimate: 2
+      typical_days: "5-10 working days"
+      optional_for_local_board: false
+    - order: 3
+      authority: "HEC (DAS e-Services)"
+      portal: "https://eservices.hec.gov.pk"
+      scope: "Paperless QR e-Attestation of University Degrees & Official Transcripts"
+      fee_local: 3000
+      docs_estimate: 2
+      typical_days: "7-15 working days"
+      optional_for_local_board: false
+    - order: 4
+      authority: "MOFA Pakistan (Standard Attestation — NOT Apostille)"
+      portal: "https://mofa.gov.pk"
+      scope: "Standard consular attestation (do NOT request Apostille for Germany) when embassy legalization is required"
+      fee_local: 3000
+      docs_estimate: 2
+      typical_days: "1-5 working days"
+      optional_for_local_board: false
+
+uni_assist_special_rules:
+  requires_degree_award_min_cgpa_proof: true
+  online_only_common: true
+  explanation: "Uni-Assist Pakistan country guidelines require official proof from your Pakistani university stating the MINIMUM OVERALL CGPA required to award the Bachelor's degree (typically 2.00/4.00) — NOT the pass mark for a single course — so the Modified Bavarian Formula is computed accurately."
+  source_url: "https://www.uni-assist.de/en/tools/check-university-admission/"
+
+visa_missions:
+  portal_url: "https://digital.diplo.de/studium"
+  official_info_url: "https://pakistan.diplo.de"
+  visa_fee_eur: 75.0
+  remonstration_abolished: true
+  remonstration_abolished_since: "2025-07-01"
+  remonstration_note: "Since 1 July 2025, Germany abolished the visa rejection remonstration (formal appeal) procedure. Ensure every uploaded document on digital.diplo.de is 100% accurate before submission."
+  jurisdictions:
+    - id: "ISB"
+      mission: "German Embassy Islamabad"
+      city: "Islamabad"
+      regions:
+        - "Punjab"
+        - "Islamabad Capital Territory"
+        - "Khyber Pakhtunkhwa"
+        - "Gilgit-Baltistan"
+        - "Azad Jammu & Kashmir"
+      estimated_portal_wait_months_min: 6
+      estimated_portal_wait_months_max: 8
+      post_appointment_weeks_min: 4
+      post_appointment_weeks_max: 10
+      confidence_note: "High demand — community-tracked digital.diplo.de pre-screening queues frequently reach 6-8+ months."
+    - id: "KHI"
+      mission: "German Consulate General Karachi"
+      city: "Karachi"
+      regions:
+        - "Sindh"
+        - "Balochistan"
+      estimated_portal_wait_months_min: 3
+      estimated_portal_wait_months_max: 4
+      post_appointment_weeks_min: 4
+      post_appointment_weeks_max: 10
+      confidence_note: "Lower applicant volume than Islamabad; typical queue averages 3-4 months."
+
+security_advisories:
+  - id: "PK_BOT_SCALPING"
+    severity: "HIGH"
+    title: "Beware Appointment-Bot Scalpers & Fake Fast-Track Slots"
+    message: "Never pay Telegram/WhatsApp agents for 'guaranteed' digital.diplo.de or VFS appointments (often PKR 150,000–350,000 / €300–€1,000+). Handing over passport/CNIC/portal credentials creates severe identity-theft risk and violates embassy rules."
+  - id: "PK_MOI_SCAM"
+    severity: "MEDIUM"
+    title: "Beware Fake 'Guaranteed Admission Without IELTS' Agents"
+    message: "No paid consultant can override a university's Prüfungsordnung. Check official program pages for whether MOI letters are accepted."
+  - id: "PK_UNI_ASSIST_BROKER"
+    severity: "MEDIUM"
+    title: "Pay Uni-Assist Directly"
+    message: "Pay Uni-Assist (€75 first + €30 additional) directly inside My assist via 3D-Secure card or verified bank transfer — avoid unauthorized middlemen charging markups."
+
+education_routes:
+  - qualification_id: "PK_HSSC_12YR"
+    label: "12-Year FSc / HSSC / ICS / FA (Intermediate)"
+    years: 12
+    direct_bachelor: false
+    direct_master: false
+    german_route: "STUDIENKOLLEG_OR_1YR_UNI"
+    summary: "A 12-year Pakistani Intermediate certificate is NOT equivalent to the German Abitur for direct Bachelor's entry."
+    options:
+      - "Apply to a German Studienkolleg (T/M/W/G/S-Kurs) and pass the Feststellungsprüfung (FSP)."
+      - "Complete 1 full year (2 successful semesters) of a 4-year BS at an Anabin H+ Pakistani university to qualify for direct subject-restricted Bachelor's entry."
+  - qualification_id: "PK_GCE_ALEVELS"
+    label: "Cambridge / GCE A-Levels (taken in Pakistan)"
+    years: 13
+    direct_bachelor: true
+    direct_master: false
+    german_route: "DIRECT_BACHELOR"
+    summary: "Can grant Direct University Entrance (Direkter Zugang) without Studienkolleg if KMK Anabin subject combinations and minimum grades (typically 3 independent A-Levels + O-Levels) are satisfied."
+    options:
+      - "Apply directly to German Bachelor's programs matching your A-Level subject group."
+      - "Confirm IBCC Equivalence if required locally, and verify specific A-Level subject rules on Anabin/DAAD."
+  - qualification_id: "PK_ADP_BA_BSC_14YR"
+    label: "14-Year Associate Degree (ADP) / Traditional 2-Year BA/BSc"
+    years: 14
+    direct_bachelor: true
+    direct_master: false
+    german_route: "INELIGIBLE_MASTER"
+    summary: "A 14-year degree/ADP is NOT equivalent to a German Bachelor's degree and cannot enter consecutive German Master's programs directly."
+    options:
+      - "Complete a 2-year bridging (5th-8th semester) BS or 2-year MSc/MA at an Anabin H+ university to reach 16 years total."
+      - "Alternatively apply for direct subject-restricted German Bachelor's admission."
+  - qualification_id: "PK_BS_BE_16YR"
+    label: "16-Year 4-Year BS / BE / BSc (Hons) or 14+2 MSc"
+    years: 16
+    direct_bachelor: true
+    direct_master: true
+    german_route: "DIRECT_MASTER"
+    summary: "Standard eligibility for consecutive German Master's programs IF the awarding university is Anabin H+ and subject-specific ECTS requirements match."
+    options:
+      - "Check Anabin H+ / H+/- / H- status of your university AND your degree equivalence class."
+      - "If your institution is H+/- or your degree title is missing from Anabin, request a digital ZAB Zeugnisbewertung (zab.kmk.org)."
+
+# Typical grading scales found in Pakistani universities (used by Bavarian calculator).
+grading_scales:
+  - scale_id: "PK_GPA_4_0_MIN_2_0"
+    label: "4.00 CGPA Scale (Degree Award Minimum 2.00 — NUST/FAST/LUMS/COMSATS/UET/PU)"
+    n_max: 4.0
+    n_min: 2.0
+  - scale_id: "PK_GPA_4_0_MIN_2_5"
+    label: "4.00 CGPA Scale (Degree Award Minimum 2.50 — Select MSc/Strict Programs)"
+    n_max: 4.0
+    n_min: 2.5
+  - scale_id: "PK_PERCENT_100_MIN_50"
+    label: "Percentage Scale 0-100% (Degree Pass Minimum 50%)"
+    n_max: 100.0
+    n_min: 50.0
+  - scale_id: "PK_PERCENT_100_MIN_60"
+    label: "Percentage Scale 0-100% (First Division / 60% Minimum)"
+    n_max: 100.0
+    n_min: 60.0

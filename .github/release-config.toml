@@ -1,0 +1,79 @@
+# ==============================================================================
+# German Uni Advisor — Release & CI Single Source of Truth (TOML)
+# ==============================================================================
+# Consumed by GitHub Actions verification scripts and release documentation.
+# Keep aligned with gradle/libs.versions.toml, app/build.gradle.kts, and
+# configs/platform_profile.yaml.
+
+[project]
+name = "German Uni Advisor"
+slug = "german-uni-advisor"
+application_id = "com.aistudio.germanuniadvisor.pkwise"
+namespace = "com.example"
+default_branch = "main"
+default_country = "PK"
+default_intake = "WiSe_2027_28"
+
+[toolchain]
+java_version = "21"
+java_distribution = "temurin"
+gradle_version = "9.3.1"
+agp_version = "9.1.1"
+kotlin_version = "2.2.21"
+compile_sdk = 36
+target_sdk = 36
+min_sdk = 26
+build_tools_version = "36.0.0"
+
+[versioning]
+default_version_name = "1.0.0"
+default_version_code = 1
+tag_pattern = "v*.*.*"
+prerelease_identifiers = ["-alpha", "-beta", "-rc", "-dev"]
+
+[artifacts]
+apk_release_signed = "app/build/outputs/apk/release/app-release.apk"
+apk_release_unsigned = "app/build/outputs/apk/release/app-release-unsigned.apk"
+aab_release = "app/build/outputs/bundle/release/app-release.aab"
+apk_debug = "app/build/outputs/apk/debug/app-debug.apk"
+lint_sarif = "app/build/reports/lint-results-debug.sarif"
+lint_html = "app/build/reports/lint-results-debug.html"
+checksum_file = "SHA256SUMS.txt"
+artifact_retention_days_ci = 14
+artifact_retention_days_release = 90
+
+[signing]
+# Never commit keystores or passwords. Supply via GitHub Repository Secrets.
+required_secrets = [
+    "ANDROID_KEYSTORE_BASE64",
+    "ANDROID_KEYSTORE_PASSWORD",
+    "ANDROID_KEY_ALIAS",
+    "ANDROID_KEY_PASSWORD",
+]
+supported_modes = [
+    "signed-apk",
+    "signed-aab",
+    "unsigned-apk",
+    "ephemeral-signed-apk",
+]
+min_apk_signature_schemes = ["v2", "v3"]
+
+[privacy_and_security]
+require_allow_backup_false = true
+require_full_backup_content_false = true
+require_cleartext_traffic_false = true
+required_permissions = ["android.permission.INTERNET"]
+forbidden_sdk_tokens = [
+    "firebase-analytics",
+    "firebase-crashlytics",
+    "com.google.firebase",
+    "google-play-services-ads",
+    "play-services-ads",
+    "sentry-android",
+    "io.sentry",
+    "appsflyer",
+    "mixpanel",
+    "amplitude",
+]
+knowledge_pack_canonical = "data/pack/portable_knowledge_pack_wise2027_pk.json"
+knowledge_pack_asset = "app/src/main/assets/portable_knowledge_pack_wise2027_pk.json"
